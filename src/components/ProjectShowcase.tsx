@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, Activity } from 'lucide-react';
+import { CheckCircle2, Activity, Maximize2, X, ArrowRight, ShieldAlert, Cpu } from 'lucide-react';
 import { PROJECTS } from '../data/portfolioData';
 import { GithubIcon } from './SocialIcons';
 import { sound } from '../utils/audio';
+import type { Project } from '../types';
 
 export const ProjectShowcase: React.FC = () => {
-  const [activeProject, setActiveProject] = useState<string>(PROJECTS[0].id);
-  const [activeTab, setActiveTab] = useState<'overview' | 'telemetry' | 'architecture'>('overview');
+  const [activeProjectId, setActiveProjectId] = useState<string>(PROJECTS[0].id);
+  const [activeTab, setActiveTab] = useState<'overview' | 'telemetry' | 'architecture' | 'challenges'>('overview');
+  const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState(false);
+  const [selectedPipelineStep, setSelectedPipelineStep] = useState<number>(0);
 
   // MRPL Interactive Simulator State
   const [vibrationVal, setVibrationVal] = useState<number>(2.8);
@@ -19,19 +22,21 @@ export const ProjectShowcase: React.FC = () => {
   const [monthlySurplus, setMonthlySurplus] = useState<number>(18000);
 
   // Active Project Data
-  const currentProject = PROJECTS.find((p) => p.id === activeProject) || PROJECTS[0];
+  const currentProject: Project = PROJECTS.find((p) => p.id === activeProjectId) || PROJECTS[0];
   const [activeImage, setActiveImage] = useState<string>(currentProject.images.hero);
 
-  // MRPL Anomaly Calculation
+  // Calculations
   const oemLimit = selectedAsset === 'P-204A' ? 2.5 : 3.0;
   const isAnomaly = vibrationVal > oemLimit;
   const anomalySeverity = vibrationVal > oemLimit * 1.4 ? 'CRITICAL' : isAnomaly ? 'WARNING' : 'NOMINAL';
 
-  // Buy or Wait Calculation
   const upfrontCost = paymentOption === 'lump' ? purchaseAmt : paymentOption === 'split3' ? purchaseAmt / 3 : purchaseAmt / 6;
   const monthlyImpact = paymentOption === 'lump' ? 0 : paymentOption === 'split3' ? purchaseAmt / 3 : purchaseAmt / 6;
   const bufferRemaining = monthlySurplus - monthlyImpact;
   const purchaseSafety = bufferRemaining > 8000 ? 'OPTIMAL' : bufferRemaining > 2000 ? 'CAUTION' : 'DEFICIT_RISK';
+
+  const activePipeline = currentProject.architecturePipeline;
+  const currentPipelineStep = activePipeline[selectedPipelineStep] || activePipeline[0];
 
   return (
     <section id="works" className="py-24 md:py-36 bg-[#0c0c0e] border-t border-white/10 relative">
@@ -41,9 +46,9 @@ export const ProjectShowcase: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-white/10 pb-8">
           <div>
             <div className="flex items-center gap-3 font-mono text-xs text-[#ff4d00] uppercase tracking-widest mb-3">
-              <span>04 / 06</span>
+              <span>04 / 07</span>
               <span className="w-8 h-[1px] bg-[#ff4d00]" />
-              <span>SELECTED WORKS & CASE STUDIES</span>
+              <span>PROJECT LABORATORY 2.0 // DEEP CASE STUDIES</span>
             </div>
             <h2 className="font-headline text-5xl sm:text-7xl lg:text-8xl tracking-tight text-white select-none">
               PRODUCTION BUILDS
@@ -62,13 +67,14 @@ export const ProjectShowcase: React.FC = () => {
               key={project.id}
               onClick={() => {
                 sound.playClick();
-                setActiveProject(project.id);
+                setActiveProjectId(project.id);
                 setActiveImage(project.images.hero);
+                setSelectedPipelineStep(0);
                 setActiveTab('overview');
               }}
               onMouseEnter={() => sound.playHover()}
-              className={`flex-1 text-left p-5 rounded-sm border transition-all cursor-pointer ${
-                activeProject === project.id
+              className={`flex-1 text-left p-5 rounded-sm border transition-all cursor-pointer relative overflow-hidden ${
+                activeProjectId === project.id
                   ? 'bg-[#ff4d00] border-[#ff4d00] text-black shadow-xl'
                   : 'bg-zinc-950 border-white/10 text-zinc-400 hover:text-white hover:border-white/20'
               }`}
@@ -84,14 +90,14 @@ export const ProjectShowcase: React.FC = () => {
           ))}
         </div>
 
-        {/* Case Study Container */}
+        {/* Main Case Study Container */}
         <div className="bg-zinc-950 border border-white/15 rounded-sm overflow-hidden shadow-2xl">
           
           {/* Top Bar with Case Study Metadata & View Switcher */}
           <div className="p-4 md:p-6 bg-zinc-900/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-xs font-mono text-[#ff4d00] uppercase tracking-wider font-bold">
-                // CASE STUDY // {currentProject.year}
+                // CASE STUDY // {currentProject.year} // {currentProject.category}
               </div>
               <h3 className="font-headline text-2xl md:text-4xl text-white tracking-wide">
                 {currentProject.title}
@@ -102,40 +108,32 @@ export const ProjectShowcase: React.FC = () => {
             </div>
 
             {/* View Mode Tabs */}
-            <div className="flex items-center gap-1.5 p-1 bg-black/60 rounded-full border border-white/10">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-black/60 rounded-full border border-white/10">
+              {(['overview', 'telemetry', 'architecture', 'challenges'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => {
+                    sound.playSwitch();
+                    setActiveTab(tab);
+                  }}
+                  className={`px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-full transition-all cursor-pointer ${
+                    activeTab === tab ? 'bg-[#ff4d00] text-black font-bold' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {tab === 'overview' ? 'Overview' : tab === 'telemetry' ? 'Live Simulator' : tab === 'architecture' ? 'Pipeline Diagram' : 'Challenges'}
+                </button>
+              ))}
+
               <button
                 onClick={() => {
-                  sound.playSwitch();
-                  setActiveTab('overview');
+                  sound.playClick();
+                  setIsFullscreenModalOpen(true);
                 }}
-                className={`px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-full transition-all cursor-pointer ${
-                  activeTab === 'overview' ? 'bg-[#ff4d00] text-black font-bold' : 'text-zinc-400 hover:text-white'
-                }`}
+                className="px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-full bg-white/10 hover:bg-[#ff4d00] hover:text-black text-white transition-all flex items-center gap-1 cursor-pointer"
+                title="Expand Fullscreen Showcase"
               >
-                Overview
-              </button>
-              <button
-                onClick={() => {
-                  sound.playSwitch();
-                  setActiveTab('telemetry');
-                }}
-                className={`px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-full transition-all flex items-center gap-1 cursor-pointer ${
-                  activeTab === 'telemetry' ? 'bg-[#ff4d00] text-black font-bold' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                <Activity className="w-3.5 h-3.5" />
-                <span>Live Simulator</span>
-              </button>
-              <button
-                onClick={() => {
-                  sound.playSwitch();
-                  setActiveTab('architecture');
-                }}
-                className={`px-3 py-1 text-xs font-mono uppercase tracking-wider rounded-full transition-all cursor-pointer ${
-                  activeTab === 'architecture' ? 'bg-[#ff4d00] text-black font-bold' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Architecture
+                <Maximize2 className="w-3 h-3" />
+                <span className="hidden sm:inline">Cinema View</span>
               </button>
             </div>
           </div>
@@ -143,6 +141,8 @@ export const ProjectShowcase: React.FC = () => {
           {/* Main Content Area */}
           <div className="p-6 md:p-10">
             <AnimatePresence mode="wait">
+              
+              {/* TAB 1: OVERVIEW */}
               {activeTab === 'overview' && (
                 <motion.div
                   key="overview"
@@ -198,15 +198,15 @@ export const ProjectShowcase: React.FC = () => {
                   {/* Right Column: Narrative, Contributions & Tech Stack */}
                   <div className="lg:col-span-5 flex flex-col justify-between gap-6">
                     <div>
-                      <h4 className="font-space font-bold text-lg text-white mb-2">System Overview</h4>
-                      <p className="text-zinc-300 font-space text-sm leading-relaxed mb-6">
-                        {currentProject.overview}
+                      <h4 className="font-space font-bold text-lg text-white mb-2">Problem & Mission</h4>
+                      <p className="text-zinc-300 font-space text-xs md:text-sm leading-relaxed mb-4">
+                        {currentProject.problemStatement}
                       </p>
 
-                      <h4 className="font-space font-bold text-sm text-[#ff4d00] uppercase tracking-wider mb-3">
-                        Key Engineering Contributions
+                      <h4 className="font-space font-bold text-sm text-[#ff4d00] uppercase tracking-wider mb-2">
+                        Individual Engineering Contributions
                       </h4>
-                      <ul className="space-y-2.5 text-xs font-space text-zinc-300 mb-6">
+                      <ul className="space-y-2 text-xs font-space text-zinc-300 mb-6">
                         {currentProject.bulletPoints.map((point, i) => (
                           <li key={i} className="flex items-start gap-2.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#ff4d00] mt-1.5 shrink-0" />
@@ -231,7 +231,7 @@ export const ProjectShowcase: React.FC = () => {
                     </div>
 
                     {/* Action Links */}
-                    <div className="pt-4 border-t border-white/10 flex items-center gap-4">
+                    <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-3">
                       <a
                         href={currentProject.githubUrl}
                         target="_blank"
@@ -250,14 +250,24 @@ export const ProjectShowcase: React.FC = () => {
                         className="flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/15 text-white font-space text-xs uppercase tracking-wider rounded-sm transition-all cursor-pointer"
                       >
                         <Activity className="w-4 h-4 text-[#ff4d00]" />
-                        <span>Launch Simulator</span>
+                        <span>Simulator</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          setActiveTab('architecture');
+                        }}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/15 text-white font-space text-xs uppercase tracking-wider rounded-sm transition-all cursor-pointer"
+                      >
+                        <Cpu className="w-4 h-4 text-[#ff4d00]" />
+                        <span>Pipeline</span>
                       </button>
                     </div>
                   </div>
                 </motion.div>
               )}
 
-              {/* LIVE SIMULATOR TAB */}
+              {/* TAB 2: LIVE SIMULATOR */}
               {activeTab === 'telemetry' && (
                 <motion.div
                   key="telemetry"
@@ -516,7 +526,7 @@ export const ProjectShowcase: React.FC = () => {
                 </motion.div>
               )}
 
-              {/* ARCHITECTURE HIGHLIGHTS TAB */}
+              {/* TAB 3: INTERACTIVE ARCHITECTURE PIPELINE */}
               {activeTab === 'architecture' && (
                 <motion.div
                   key="architecture"
@@ -524,35 +534,204 @@ export const ProjectShowcase: React.FC = () => {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.3 }}
-                  className="space-y-6"
+                  className="space-y-8"
                 >
-                  <div className="max-w-2xl mb-4">
-                    <h4 className="font-space font-bold text-lg text-white mb-1">Architectural Pillars</h4>
+                  <div className="max-w-2xl">
+                    <h4 className="font-space font-bold text-lg text-white mb-1">
+                      Interactive End-to-End Architecture Pipeline
+                    </h4>
                     <p className="text-xs md:text-sm text-zinc-400 font-space">
-                      Built for resilience, zero-drift telemetry, and sub-second deterministic responses.
+                      Click any pipeline block to inspect data representations, algorithms, and safety verification boundaries.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {currentProject.architectureHighlights.map((arch, i) => (
-                      <div key={i} className="p-4 bg-zinc-900 border border-white/10 rounded-sm flex items-start gap-3">
-                        <CheckCircle2 className="w-4 h-4 text-[#ff4d00] mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-xs font-mono text-[#ff4d00] uppercase font-bold mb-1">
-                            PILLAR 0{i + 1}
+                  {/* Horizontal Sequential Flow Diagram */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    {activePipeline.map((step, idx) => {
+                      const isSelected = selectedPipelineStep === idx;
+                      return (
+                        <button
+                          key={step.id}
+                          onClick={() => {
+                            sound.playClick();
+                            setSelectedPipelineStep(idx);
+                          }}
+                          onMouseEnter={() => sound.playHover()}
+                          className={`p-4 rounded-sm border text-left transition-all cursor-pointer relative ${
+                            isSelected
+                              ? 'bg-[#ff4d00] border-[#ff4d00] text-black shadow-lg scale-102'
+                              : 'bg-zinc-900 border-white/10 text-zinc-300 hover:border-white/30'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-mono mb-2">
+                            <span className="font-bold">{step.number}</span>
+                            {idx < activePipeline.length - 1 && (
+                              <ArrowRight className={`w-3.5 h-3.5 ${isSelected ? 'text-black' : 'text-[#ff4d00]'}`} />
+                            )}
                           </div>
-                          <div className="text-xs md:text-sm font-space text-zinc-200">
-                            {arch}
+                          <div className="font-headline text-lg mb-1 leading-snug">
+                            {step.title}
                           </div>
-                        </div>
+                          <div className={`text-[10px] font-mono ${isSelected ? 'text-black/80 font-bold' : 'text-zinc-500'}`}>
+                            {step.shortDesc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Pipeline Step Deep Inspection Card */}
+                  <div className="p-6 bg-black border border-white/10 rounded-sm">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+                      <div className="flex items-center gap-2 text-xs font-mono text-[#ff4d00]">
+                        <span>PIPELINE STAGE {currentPipelineStep.number}</span>
+                        <span>//</span>
+                        <span className="text-white font-bold">{currentPipelineStep.title}</span>
                       </div>
-                    ))}
+                      <div className="flex gap-1.5">
+                        {currentPipelineStep.tags.map((t, i) => (
+                          <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <p className="font-space text-sm text-zinc-300 leading-relaxed mb-4">
+                      {currentPipelineStep.technicalDetail}
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                      <div className="p-3 bg-zinc-950 rounded-sm border border-white/5 text-xs font-mono text-zinc-400">
+                        <span className="text-white font-bold block mb-1">Algorithmic Guarantee:</span>
+                        Deterministic ISO / mathematical bounds ensure 0% hallucination drift during live processing.
+                      </div>
+                      <div className="p-3 bg-zinc-950 rounded-sm border border-white/5 text-xs font-mono text-zinc-400">
+                        <span className="text-white font-bold block mb-1">Latency SLA:</span>
+                        Sub-second processing throughput backed by asynchronous FastAPI and optimized vector/time-series indexing.
+                      </div>
+                    </div>
                   </div>
                 </motion.div>
               )}
+
+              {/* TAB 4: CHALLENGES & IMPLEMENTATION */}
+              {activeTab === 'challenges' && (
+                <motion.div
+                  key="challenges"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="p-6 bg-zinc-900 border border-white/10 rounded-sm">
+                      <div className="flex items-center gap-2 text-xs font-mono text-[#ff4d00] uppercase font-bold mb-3">
+                        <ShieldAlert className="w-4 h-4" />
+                        <span>Core Engineering Challenges Overcome</span>
+                      </div>
+                      <ul className="space-y-3 text-xs md:text-sm font-space text-zinc-300">
+                        {currentProject.challenges.map((ch, i) => (
+                          <li key={i} className="flex items-start gap-2.5">
+                            <span className="text-[#ff4d00] font-mono font-bold mt-0.5">0{i + 1}.</span>
+                            <span>{ch}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="p-6 bg-zinc-900 border border-white/10 rounded-sm">
+                      <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 uppercase font-bold mb-3">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Implementation Methodology</span>
+                      </div>
+                      <ul className="space-y-3 text-xs md:text-sm font-space text-zinc-300">
+                        {currentProject.implementationDetails.map((imp, i) => (
+                          <li key={i} className="flex items-start gap-2.5">
+                            <span className="text-emerald-400 font-mono font-bold mt-0.5">✓</span>
+                            <span>{imp}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
             </AnimatePresence>
           </div>
         </div>
+
+        {/* FULLSCREEN CINEMA SHOWCASE MODAL */}
+        <AnimatePresence>
+          {isFullscreenModalOpen && (
+            <div className="fixed inset-0 z-[9995] flex items-center justify-center p-2 sm:p-6 bg-black/90 backdrop-blur-xl overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.3 }}
+                className="relative w-full max-w-6xl my-auto bg-zinc-950 border border-white/20 rounded-sm p-6 sm:p-10 shadow-2xl space-y-6"
+              >
+                <button
+                  onClick={() => setIsFullscreenModalOpen(false)}
+                  className="absolute top-6 right-6 p-2 rounded-full bg-white/10 hover:bg-[#ff4d00] hover:text-black text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+
+                <div className="border-b border-white/10 pb-4">
+                  <div className="text-xs font-mono text-[#ff4d00] uppercase font-bold mb-1">
+                    CINEMA CASE STUDY // {currentProject.category}
+                  </div>
+                  <h3 className="font-headline text-3xl sm:text-5xl text-white">
+                    {currentProject.title}
+                  </h3>
+                  <p className="text-zinc-400 font-space text-sm">
+                    {currentProject.subtitle}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  <div className="aspect-video bg-black rounded-sm overflow-hidden border border-white/10">
+                    <img src={currentProject.images.hero} alt={currentProject.title} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="space-y-4 text-xs sm:text-sm font-space text-zinc-300">
+                    <div>
+                      <span className="text-xs font-mono text-[#ff4d00] uppercase font-bold block mb-1">Problem & Objective</span>
+                      <p>{currentProject.problemStatement}</p>
+                    </div>
+                    <div>
+                      <span className="text-xs font-mono text-[#ff4d00] uppercase font-bold block mb-1">Architectural Solution</span>
+                      <p>{currentProject.overview}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {currentProject.techStack.map((tech, i) => (
+                        <span key={i} className="px-2 py-1 bg-white/5 border border-white/10 text-[10px] font-mono text-zinc-200">
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-white/10 flex justify-between items-center text-xs font-mono">
+                  <span className="text-zinc-500">AUTHOR: SANGIDI SAI SUSHANTH REDDY</span>
+                  <a
+                    href={currentProject.githubUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 px-4 py-2 bg-[#ff4d00] text-black font-space font-bold rounded-sm hover:bg-[#ff661a]"
+                  >
+                    <GithubIcon className="w-4 h-4" />
+                    <span>View Repository on GitHub</span>
+                  </a>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
 
       </div>
     </section>
